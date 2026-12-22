@@ -163,18 +163,21 @@ export class AddMcpToolEntity1748352614033 implements MigrationInterface {
         await queryRunner.query(`
             CREATE UNIQUE INDEX "mcp_project_id" ON "mcp" ("projectId")
         `)
+
+        // up discarded the original piece IDs, timestamps and statuses.
         await queryRunner.query(`
             CREATE TABLE "mcp_piece" (
-                "id" character varying(21) NOT NULL,
-                "created" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
-                "updated" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
-                "mcpId" character varying(21) NOT NULL,
-                "pieceName" character varying NOT NULL,
-                "connectionId" character varying(21),
-                "status" character varying NOT NULL DEFAULT 'ENABLED',
+                "id" varchar(21) NOT NULL,
+                "created" timestamptz NOT NULL DEFAULT now(),
+                "updated" timestamptz NOT NULL DEFAULT now(),
+                "mcpId" varchar(21) NOT NULL,
+                "pieceName" varchar NOT NULL,
+                "connectionId" varchar(21),
+                "status" varchar NOT NULL DEFAULT 'ENABLED',
                 CONSTRAINT "pk_mcp_piece" PRIMARY KEY ("id"),
                 CONSTRAINT "uq_mcp_piece_connection_id" UNIQUE ("connectionId"),
-                CONSTRAINT "fk_mcp_piece_connection_id" FOREIGN KEY ("connectionId") REFERENCES "app_connection"("id") ON DELETE SET NULL
+                CONSTRAINT "fk_mcp_piece_connection_id" FOREIGN KEY ("connectionId")
+                    REFERENCES "app_connection" ("id") ON DELETE SET NULL
             )
         `)
         await queryRunner.query(`
