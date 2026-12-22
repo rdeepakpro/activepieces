@@ -40,21 +40,8 @@ export class RecreateMcpToolTable1766072572000 implements MigrationInterface {
     }
 
     public async down(queryRunner: QueryRunner): Promise<void> {
-        await queryRunner.query(`
-            ALTER TABLE "mcp_tool" DROP CONSTRAINT "FK_3f26c7b876fba48b9e90efb3d79"
-        `)
-        await queryRunner.query(`
-            ALTER TABLE "mcp_tool" DROP CONSTRAINT "FK_ff5eb8d6e2b6375d0d98569d5fb"
-        `)
-        await queryRunner.query(`
-            DROP INDEX "idx_mcp_tool_flow_id"
-        `)
-        await queryRunner.query(`
-            DROP INDEX "idx_mcp_tool_mcp_id"
-        `)
-        await queryRunner.query(`
-            DROP TABLE "mcp_tool"
-        `)
+        // The table, indexes and foreign keys predate this repair migration.
+        void queryRunner
     }
 }
 
