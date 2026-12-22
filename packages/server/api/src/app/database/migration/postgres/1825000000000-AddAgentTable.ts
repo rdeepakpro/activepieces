@@ -71,8 +71,8 @@ export class AddAgentTable1825000000000 implements Migration {
                 "outputType" character varying NOT NULL,
                 "outputFields" jsonb NOT NULL,
                 CONSTRAINT "PK_1000e989398c5d4ed585cf9a46f" PRIMARY KEY ("id"),
-                CONSTRAINT "fk_agent_platform_id" FOREIGN KEY ("platformId") REFERENCES "public"."platform"("id") ON DELETE CASCADE,
-                CONSTRAINT "fk_agent_project_id" FOREIGN KEY ("projectId") REFERENCES "public"."project"("id") ON DELETE CASCADE
+                CONSTRAINT "fk_agent_project_id" FOREIGN KEY ("projectId") REFERENCES "public"."project"("id") ON DELETE CASCADE,
+                CONSTRAINT "fk_agent_platform_id" FOREIGN KEY ("platformId") REFERENCES "public"."platform"("id") ON DELETE CASCADE
             )
         `)
 
@@ -93,8 +93,8 @@ export class AddAgentTable1825000000000 implements Migration {
                 "startTime" TIMESTAMP WITH TIME ZONE,
                 "finishTime" TIMESTAMP WITH TIME ZONE,
                 "message" character varying,
-                "metadata" jsonb,
                 "output" jsonb,
+                "metadata" jsonb,
                 CONSTRAINT "PK_ea8d80275b57b9913c709094f52" PRIMARY KEY ("id"),
                 CONSTRAINT "FK_a2642efaec1c09ebf098411314f" FOREIGN KEY ("projectId") REFERENCES "public"."project"("id") ON DELETE CASCADE,
                 CONSTRAINT "FK_fd5968f224bbef0787a26563dd5" FOREIGN KEY ("agentId") REFERENCES "public"."agent"("id") ON DELETE CASCADE
