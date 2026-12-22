@@ -11,7 +11,7 @@ export class DeleteLastChangelogDismissedAt1762018344394 implements MigrationInt
 
     public async down(queryRunner: QueryRunner): Promise<void> {
         await queryRunner.query(`
-            ALTER TABLE "user" ADD "lastChangelogDismissed" TIMESTAMP
+            ALTER TABLE "user" ADD COLUMN "lastChangelogDismissed" TIMESTAMPTZ
         `)
     }
 
