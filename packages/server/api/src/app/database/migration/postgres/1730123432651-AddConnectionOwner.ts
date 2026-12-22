@@ -46,7 +46,7 @@ export class AddConnectionOwner1730123432651 implements MigrationInterface {
             ALTER TABLE "app_connection" DROP CONSTRAINT "fk_app_connection_owner_id"
         `)
         await queryRunner.query(`
-            DROP INDEX ""idx_app_connection_owner_id"
+            DROP INDEX "idx_app_connection_owner_id"
         `)
         await queryRunner.query(`
             ALTER TABLE "app_connection" DROP COLUMN "ownerId"
