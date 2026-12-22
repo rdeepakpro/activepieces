@@ -79,11 +79,20 @@ export class AddMinutesSavedToFlowForAnalytics1765732721451 implements Migration
         `)
         await queryRunner.query(`
             ALTER TABLE "platform_analytics_report"
-            ADD "uniquePiecesUsed" integer NOT NULL
+            ADD "uniquePiecesUsed" integer,
+            ADD "activeProjects" integer
         `)
+        // up discarded both metrics, so only an empty table can restore NOT NULL.
         await queryRunner.query(`
-            ALTER TABLE "platform_analytics_report"
-            ADD "activeProjects" integer NOT NULL
+            DO $$
+            BEGIN
+                IF NOT EXISTS (SELECT 1 FROM "platform_analytics_report") THEN
+                    ALTER TABLE "platform_analytics_report"
+                        ALTER COLUMN "uniquePiecesUsed" SET NOT NULL,
+                        ALTER COLUMN "activeProjects" SET NOT NULL;
+                END IF;
+            END;
+            $$;
         `)
     }
 
