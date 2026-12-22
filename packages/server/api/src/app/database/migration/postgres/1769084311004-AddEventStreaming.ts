@@ -67,19 +67,24 @@ export class AddEventStreaming1769084311004 implements MigrationInterface {
             ALTER TABLE "event_destination" DROP CONSTRAINT "fk_event_destination_platform_id"
         `)
         await queryRunner.query(`
-            ALTER TABLE "platform_plan" DROP COLUMN "eventStreamingEnabled"
-        `)
-        await queryRunner.query(`
             ALTER TABLE "platform_plan"
-            ADD "mcpsEnabled" boolean NOT NULL
+            DROP COLUMN "eventStreamingEnabled",
+            ADD COLUMN "mcpsEnabled" boolean,
+            ADD COLUMN "agentsEnabled" boolean,
+            ADD COLUMN "todosEnabled" boolean
         `)
+        // up discarded the flag values, so only an empty table can enforce NOT NULL.
         await queryRunner.query(`
-            ALTER TABLE "platform_plan"
-            ADD "agentsEnabled" boolean NOT NULL
-        `)
-        await queryRunner.query(`
-            ALTER TABLE "platform_plan"
-            ADD "todosEnabled" boolean NOT NULL
+            DO $$
+            BEGIN
+                IF NOT EXISTS (SELECT 1 FROM "platform_plan") THEN
+                    ALTER TABLE "platform_plan"
+                    ALTER COLUMN "mcpsEnabled" SET NOT NULL,
+                    ALTER COLUMN "agentsEnabled" SET NOT NULL,
+                    ALTER COLUMN "todosEnabled" SET NOT NULL;
+                END IF;
+            END;
+            $$
         `)
         await queryRunner.query(`
             DROP INDEX "idx_event_destination_project_scope"
