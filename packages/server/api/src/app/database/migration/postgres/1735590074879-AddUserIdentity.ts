@@ -186,77 +186,62 @@ export class AddUserIdentity1735590074879 implements MigrationInterface {
             message: 'Starting down migration',
         })
 
-        // Check if otp table exists
-        const otpTableExists = await queryRunner.hasTable('otp')
-        if (otpTableExists) {
-            // Drop foreign key constraints
+        await queryRunner.query(`
+            ALTER TABLE "user"
+                ADD "email" character varying,
+                ADD "firstName" character varying,
+                ADD "lastName" character varying,
+                ADD "password" character varying,
+                ADD "trackEvents" boolean,
+                ADD "newsLetter" boolean,
+                ADD "verified" boolean,
+                ADD "tokenVersion" character varying
+        `)
+        await queryRunner.query(`
+            UPDATE "user" AS u
+            SET "email" = ui."email",
+                "firstName" = ui."firstName",
+                "lastName" = ui."lastName",
+                "password" = ui."password",
+                "trackEvents" = ui."trackEvents",
+                "newsLetter" = ui."newsLetter",
+                "verified" = ui."verified",
+                "tokenVersion" = ui."tokenVersion"
+            FROM "user_identity" AS ui
+            WHERE u."identityId" = ui."id"
+        `)
+        // SET NOT NULL also rejects any user missed by the join.
+        await queryRunner.query(`
+            ALTER TABLE "user"
+                ALTER COLUMN "email" SET NOT NULL,
+                ALTER COLUMN "firstName" SET NOT NULL,
+                ALTER COLUMN "lastName" SET NOT NULL,
+                ALTER COLUMN "password" SET NOT NULL,
+                ALTER COLUMN "verified" SET NOT NULL
+        `)
+
+        if (await queryRunner.hasTable('otp')) {
             await queryRunner.query(`
                 ALTER TABLE "otp" DROP CONSTRAINT "fk_otp_identity_id"
             `)
-        }
-        await queryRunner.query(`
-            ALTER TABLE "user" DROP CONSTRAINT "FK_dea97e26c765a4cdb575957a146"
-        `)
-
-        // Drop indexes
-        if (otpTableExists) {
             await queryRunner.query(`
                 DROP INDEX "idx_otp_identity_id_type"
             `)
-        }
-        await queryRunner.query(`
-            DROP INDEX "idx_user_platform_id_email"
-        `)
-
-        // Remove identity reference from user table
-        await queryRunner.query(`
-            ALTER TABLE "user" DROP COLUMN "identityId"
-        `)
-
-        // Restore user table columns
-        await queryRunner.query(`
-            ALTER TABLE "user"
-            ADD "tokenVersion" character varying
-        `)
-        await queryRunner.query(`
-            ALTER TABLE "user"
-            ADD "verified" boolean NOT NULL
-        `)
-        await queryRunner.query(`
-            ALTER TABLE "user"
-            ADD "newsLetter" boolean
-        `)
-        await queryRunner.query(`
-            ALTER TABLE "user"
-            ADD "trackEvents" boolean
-        `)
-        await queryRunner.query(`
-            ALTER TABLE "user"
-            ADD "password" character varying NOT NULL
-        `)
-        await queryRunner.query(`
-            ALTER TABLE "user"
-            ADD "lastName" character varying NOT NULL
-        `)
-        await queryRunner.query(`
-            ALTER TABLE "user"
-            ADD "firstName" character varying NOT NULL
-        `)
-        await queryRunner.query(`
-            ALTER TABLE "user"
-            ADD "email" character varying NOT NULL
-        `)
-
-        // Clean up user_identity table
-        await queryRunner.query(`
-            DROP INDEX "idx_user_identity_email"
-        `)
-        await queryRunner.query(`
-            DROP TABLE "user_identity"
-        `)
-
-        // Restore OTP table
-        if (otpTableExists) {
+            const unmappable = await queryRunner.query(`
+                SELECT 1 FROM "otp" AS o
+                WHERE o."identityId" IS NOT NULL
+                  AND (SELECT COUNT(*) FROM "user" AS u WHERE u."identityId" = o."identityId") <> 1
+                LIMIT 1
+            `)
+            if (unmappable.length > 0) {
+                throw new Error('Cannot map each OTP identity to exactly one user')
+            }
+            await queryRunner.query(`
+                UPDATE "otp" AS o
+                SET "identityId" = u."id"
+                FROM "user" AS u
+                WHERE o."identityId" = u."identityId"
+            `)
             await queryRunner.query(`
                 ALTER TABLE "otp"
                     RENAME COLUMN "identityId" TO "userId"
@@ -271,7 +256,16 @@ export class AddUserIdentity1735590074879 implements MigrationInterface {
         }
 
         await queryRunner.query(`
-            CREATE UNIQUE INDEX "idx_user_platform_id_email" ON "user" ("email", "platformId")
+            DROP INDEX "idx_user_platform_id_email"
+        `)
+        await queryRunner.query(`
+            CREATE UNIQUE INDEX "idx_user_platform_id_email" ON "user" ("platformId", "email")
+        `)
+        await queryRunner.query(`
+            ALTER TABLE "user" DROP COLUMN "identityId"
+        `)
+        await queryRunner.query(`
+            DROP TABLE "user_identity"
         `)
     }
 }
