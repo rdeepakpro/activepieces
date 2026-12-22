@@ -223,34 +223,23 @@ export class RenameProjectBillingToPlatformPLan1747819919988 implements Migratio
             ADD COLUMN IF NOT EXISTS "customRolesEnabled" boolean
         `)
 
-        // Copy data back from platform_plan to platform
-        await queryRunner.query(`
-            UPDATE "platform" p
-            SET "environmentsEnabled" = pp."environmentsEnabled",
-                "analyticsEnabled" = pp."analyticsEnabled",
-                "showPoweredBy" = pp."showPoweredBy",
-                "auditLogEnabled" = pp."auditLogEnabled",
-                "embeddingEnabled" = pp."embeddingEnabled",
-                "managePiecesEnabled" = pp."managePiecesEnabled",
-                "manageTemplatesEnabled" = pp."manageTemplatesEnabled",
-                "customAppearanceEnabled" = pp."customAppearanceEnabled",
-                "manageProjectsEnabled" = pp."manageProjectsEnabled",
-                "projectRolesEnabled" = pp."projectRolesEnabled",
-                "customDomainsEnabled" = pp."customDomainsEnabled",
-                "apiKeysEnabled" = pp."apiKeysEnabled",
-                "alertsEnabled" = pp."alertsEnabled",
-                "ssoEnabled" = pp."ssoEnabled",
-                "licenseKey" = pp."licenseKey",
-                "globalConnectionsEnabled" = pp."globalConnectionsEnabled",
-                "customRolesEnabled" = pp."customRolesEnabled",
-                "flowIssuesEnabled" = true
-            FROM "platform_plan" pp
-            WHERE p."id" = pp."platformId"
-        `)
+        const planFlags = [
+            'environmentsEnabled', 'analyticsEnabled', 'showPoweredBy', 'auditLogEnabled',
+            'embeddingEnabled', 'managePiecesEnabled', 'manageTemplatesEnabled',
+            'customAppearanceEnabled', 'manageProjectsEnabled', 'projectRolesEnabled',
+            'customDomainsEnabled', 'apiKeysEnabled', 'alertsEnabled', 'ssoEnabled',
+            'globalConnectionsEnabled', 'customRolesEnabled',
+        ]
 
-        const platformPlanExists = await queryRunner.hasTable('platform_plan')
+        if (await queryRunner.hasTable('platform_plan')) {
+            const assignments = [...planFlags, 'licenseKey'].map(column => `"${column}" = pp."${column}"`)
+            await queryRunner.query(`
+                UPDATE "platform" p
+                SET ${assignments.join(', ')}
+                FROM "platform_plan" pp
+                WHERE p."id" = pp."platformId"
+            `)
 
-        if (platformPlanExists) {
             // Drop newly added columns before renaming the table back
             await queryRunner.query(`
                 ALTER TABLE "platform_plan" 
@@ -291,5 +280,35 @@ export class RenameProjectBillingToPlatformPLan1747819919988 implements Migratio
                 ALTER TABLE "platform_plan" RENAME TO "platform_billing"
             `)
         }
+
+        // Apply the default only to future rows. Up never saved flowIssuesEnabled.
+        await queryRunner.query(`ALTER TABLE "platform" ALTER COLUMN "embeddingEnabled" SET DEFAULT true`)
+        const flags = [...planFlags, 'flowIssuesEnabled']
+        const [missing] = await queryRunner.query(`
+            SELECT ${flags.map(column => `bool_or("${column}" IS NULL) AS "${column}"`).join(', ')}
+            FROM "platform"
+        `)
+        const required = flags.filter(column => !missing[column])
+        if (required.length > 0) {
+            await queryRunner.query(`
+                ALTER TABLE "platform"
+                ${required.map(column => `ALTER COLUMN "${column}" SET NOT NULL`).join(', ')}
+            `)
+        }
+
+        // PostgreSQL 18+ names NOT NULL constraints. This one predates the column rename.
+        await queryRunner.query(`
+            DO $$
+            BEGIN
+                IF EXISTS (
+                    SELECT 1 FROM pg_constraint
+                    WHERE conrelid = 'platform'::regclass AND contype = 'n'
+                      AND conname = 'platform_environmentsEnabled_not_null'
+                ) THEN
+                    ALTER TABLE "platform" RENAME CONSTRAINT "platform_environmentsEnabled_not_null"
+                        TO "platform_gitSyncEnabled_not_null";
+                END IF;
+            END $$
+        `)
     }
 }
