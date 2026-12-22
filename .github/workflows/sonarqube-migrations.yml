@@ -1,0 +1,47 @@
+# Added by https://github.com/rdeepakpro/point-of-no-return, not part of upstream Activepieces.
+# Scans only the Postgres migration folders: those are the only files the overnight crew may change,
+# and SonarQube's automatic analysis runs out of memory on the whole repository.
+# The quality gate and rules are SonarQube's defaults ("Sonar way"), unchanged.
+name: SonarQube (migrations)
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches: [main]
+  push:
+    branches: [main]
+    paths:
+      - packages/server/api/src/app/database/migration/**
+      - .github/workflows/sonarqube-migrations.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sonarqube-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  scan:
+    # Secrets are not available to pull requests from other repositories.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The exact commit the crew rehearsed, not GitHub's temporary merge commit.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: >
+            -Dsonar.region=us
+            -Dsonar.organization=rdeepakpro
+            -Dsonar.projectKey=rdeepakpro_activepieces
+            -Dsonar.sources=packages/server/api/src/app/database/migration/postgres,packages/server/api/src/app/database/migration/common
+            -Dsonar.scm.revision=${{ github.event.pull_request.head.sha || github.sha }}
