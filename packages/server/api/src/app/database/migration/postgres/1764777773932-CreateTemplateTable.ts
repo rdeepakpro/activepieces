@@ -151,7 +151,7 @@ export class CreateTemplateTable1764777773932 implements MigrationInterface {
     }
 
     public async down(_queryRunner: QueryRunner): Promise<void> {
-        // No thing to do here
+        await _queryRunner.query('DROP TABLE "public"."template"')
     }
 
 }
