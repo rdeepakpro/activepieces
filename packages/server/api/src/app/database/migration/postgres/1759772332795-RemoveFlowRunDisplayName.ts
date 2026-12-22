@@ -18,8 +18,17 @@ export class RemoveFlowRunDisplayName1759772332795 implements MigrationInterface
             ALTER TABLE "flow_run" DROP CONSTRAINT "fk_flow_run_flow_version_id"
         `)
         await queryRunner.query(`
-            ALTER TABLE "flow_run"
-            ADD "flowDisplayName" character varying NOT NULL
+            DO $$
+            BEGIN
+                IF EXISTS (SELECT 1 FROM "flow_run") THEN
+                    -- The original display names were dropped and cannot be recovered.
+                    ALTER TABLE "flow_run" ADD "flowDisplayName" character varying;
+                ELSE
+                    ALTER TABLE "flow_run" ADD "flowDisplayName" character varying
+                        CONSTRAINT "flow_run_flowDisplayName_not_null" NOT NULL;
+                END IF;
+            END;
+            $$
         `)
     }
 }
