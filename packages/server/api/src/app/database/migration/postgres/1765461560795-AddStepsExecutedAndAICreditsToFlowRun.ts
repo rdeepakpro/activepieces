@@ -24,7 +24,9 @@ export class AddStepsExecutedAndAICreditsToFlowRun1765461560795 implements Migra
 
     public async down(queryRunner: QueryRunner): Promise<void> {
         await queryRunner.query(`
-            ALTER TABLE "flow_run" DROP COLUMN "stepsCount"
+            ALTER TABLE "flow_run"
+                ALTER COLUMN "stepsCount" DROP NOT NULL,
+                ALTER COLUMN "stepsCount" DROP DEFAULT
         `)
     }
 
