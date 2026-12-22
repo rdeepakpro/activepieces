@@ -60,32 +60,34 @@ export class ChangeManualTasksToTodo1742432827826 implements MigrationInterface 
     }
 
     public async down(queryRunner: QueryRunner): Promise<void> {
+        await queryRunner.query(`ALTER TABLE "todo" RENAME TO "manual_task"`)
         await queryRunner.query(`
-            ALTER TABLE "todo" DROP CONSTRAINT "fk_todo_assignee_id"
+            ALTER TABLE "manual_task" RENAME CONSTRAINT "PK_d429b7114371f6a35c5cb4776a7" TO "PK_b6956ec0d1c639c863c5254a1af"
         `)
+        for (const key of ['assignee', 'run', 'flow', 'project', 'platform']) {
+            await queryRunner.query(`
+                ALTER TABLE "manual_task" RENAME CONSTRAINT "fk_todo_${key}_id" TO "fk_manual_task_${key}_id"
+            `)
+        }
+        for (const key of ['platform', 'flow', 'project']) {
+            await queryRunner.query(`ALTER INDEX "idx_todo_${key}_id" RENAME TO "idx_manual_task_${key}_id"`)
+        }
+
+        // PostgreSQL 18+ stores named NOT NULL constraints in pg_constraint.
         await queryRunner.query(`
-            ALTER TABLE "todo" DROP CONSTRAINT "fk_todo_run_id"
-        `)
-        await queryRunner.query(`
-            ALTER TABLE "todo" DROP CONSTRAINT "fk_todo_flow_id"
-        `)
-        await queryRunner.query(`
-            ALTER TABLE "todo" DROP CONSTRAINT "fk_todo_project_id"
-        `)
-        await queryRunner.query(`
-            ALTER TABLE "todo" DROP CONSTRAINT "fk_todo_platform_id"
-        `)
-        await queryRunner.query(`
-            DROP INDEX idx_todo_platform_id
-        `)
-        await queryRunner.query(`
-            DROP INDEX idx_todo_flow_id
-        `)
-        await queryRunner.query(`
-            DROP INDEX idx_todo_project_id
-        `)
-        await queryRunner.query(`
-            DROP TABLE "todo"
+            DO $$
+            DECLARE
+                constraint_name text;
+            BEGIN
+                FOR constraint_name IN
+                    SELECT conname FROM pg_constraint
+                    WHERE conrelid = 'manual_task'::regclass AND contype = 'n'
+                      AND starts_with(conname, 'todo_')
+                LOOP
+                    EXECUTE format('ALTER TABLE manual_task RENAME CONSTRAINT %I TO %I',
+                        constraint_name, 'manual_task_' || substr(constraint_name, 6));
+                END LOOP;
+            END $$
         `)
     }
 }
