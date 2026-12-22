@@ -23,7 +23,50 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  rehearse:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      # Set in the fork to the reviewed commit of this repository.
+      TOOL_SHA: '0b5da91536b95a96b2099e816ad71c52fcdc29e4'
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          path: fork
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: rdeepakpro/point-of-no-return
+          ref: ${{ env.TOOL_SHA }}
+          path: tool
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - working-directory: tool
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+      - name: Rehearse with network namespaces
+        run: |
+          sudo "$(command -v node)" tool/dist/ci/rehearse-changes.js --root fork --base "$BASE_SHA" --head "$HEAD_SHA" --out evidence
+      - if: always()
+        run: sudo chown -R "$(id -u):$(id -g)" evidence
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: rehearsal
+          path: evidence/
+          if-no-files-found: error
   scan:
+    needs: rehearse
     # GitHub gives no identity token to pull requests from other repositories.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
@@ -38,6 +81,10 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: rehearsal
+          path: evidence
       - uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad # v1.2.0
         id: auth
         with:
@@ -50,6 +97,7 @@ jobs:
         with:
           args: >
             -Dsonar.region=us
+            -Dsonar.javascript.lcov.reportPaths=evidence/lcov.info
             -Dsonar.organization=rdeepakpro
             -Dsonar.projectKey=rdeepakpro_activepieces
             -Dsonar.sources=packages/server/api/src/app/database/migration/postgres,packages/server/api/src/app/database/migration/common
