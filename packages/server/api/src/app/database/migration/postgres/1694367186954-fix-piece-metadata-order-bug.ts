@@ -23,13 +23,13 @@ implements MigrationInterface {
 
     public async down(queryRunner: QueryRunner): Promise<void> {
         await queryRunner.query(
-            'ALTER TABLE "piece_metadata" ALTER COLUMN "auth" SET DATA TYPE jsonb USING my_json::jsonb',
+            'ALTER TABLE "piece_metadata" ALTER COLUMN "auth" SET DATA TYPE jsonb USING "auth"::jsonb',
         )
         await queryRunner.query(
-            'ALTER TABLE "piece_metadata" ALTER COLUMN "actions" SET DATA TYPE jsonb USING my_json::jsonb',
+            'ALTER TABLE "piece_metadata" ALTER COLUMN "actions" SET DATA TYPE jsonb USING "actions"::jsonb',
         )
         await queryRunner.query(
-            'ALTER TABLE "piece_metadata" ALTER COLUMN "triggers" SET DATA TYPE jsonb USING my_json::jsonb',
+            'ALTER TABLE "piece_metadata" ALTER COLUMN "triggers" SET DATA TYPE jsonb USING "triggers"::jsonb',
         )
 
         log.info('[FixPieceMetadataOrderBug1694367186954] down')
