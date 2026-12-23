@@ -11,8 +11,14 @@ export class RemovePremiumPieces1727865841722 implements MigrationInterface {
 
     public async down(queryRunner: QueryRunner): Promise<void> {
         await queryRunner.query(`
-            ALTER TABLE "platform"
-            ADD "premiumPieces" character varying array NOT NULL
+            DO $$
+            BEGIN
+                ALTER TABLE "platform" ADD COLUMN "premiumPieces" character varying[];
+                IF NOT EXISTS (SELECT 1 FROM "platform") THEN
+                    ALTER TABLE "platform" ALTER COLUMN "premiumPieces" SET NOT NULL;
+                END IF;
+            END;
+            $$;
         `)
     }
 
