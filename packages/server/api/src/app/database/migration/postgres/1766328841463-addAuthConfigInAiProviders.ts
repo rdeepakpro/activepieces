@@ -21,6 +21,9 @@ export class AddAuthConfigInAiProviders1766328841463 implements MigrationInterfa
 
     public async down(queryRunner: QueryRunner): Promise<void> {
         await queryRunner.query(`
+            UPDATE "ai_provider" SET "config" = "auth"
+        `)
+        await queryRunner.query(`
             ALTER TABLE "ai_provider" DROP COLUMN "auth"
         `)
     }
