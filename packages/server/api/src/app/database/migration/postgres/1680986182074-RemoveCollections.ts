@@ -157,14 +157,25 @@ export class RemoveCollections1680986182074 implements MigrationInterface {
         )
         await queryRunner.query('ALTER TABLE "flow" DROP COLUMN "folderId"')
         await queryRunner.query(
-            'ALTER TABLE "flow_run" ADD "collectionDisplayName" character varying NOT NULL',
+            'ALTER TABLE "flow_run" ADD "collectionDisplayName" character varying, ADD "collectionId" character varying(21)',
         )
         await queryRunner.query(
-            'ALTER TABLE "flow_run" ADD "collectionId" character varying(21) NOT NULL',
+            'ALTER TABLE "flow" ADD "collectionId" character varying(21)',
         )
-        await queryRunner.query(
-            'ALTER TABLE "flow" ADD "collectionId" character varying(21) NOT NULL',
-        )
+        // Only empty tables can regain NOT NULL without fabricating lost values.
+        await queryRunner.query(`
+            DO $$
+            BEGIN
+                IF NOT EXISTS (SELECT 1 FROM "flow_run") THEN
+                    ALTER TABLE "flow_run"
+                        ALTER COLUMN "collectionDisplayName" SET NOT NULL,
+                        ALTER COLUMN "collectionId" SET NOT NULL;
+                END IF;
+                IF NOT EXISTS (SELECT 1 FROM "flow") THEN
+                    ALTER TABLE "flow" ALTER COLUMN "collectionId" SET NOT NULL;
+                END IF;
+            END $$;
+        `)
         await queryRunner.query('DROP INDEX "idx_folder_project_id"')
         await queryRunner.query('DROP TABLE "folder"')
         await queryRunner.query(
@@ -183,11 +194,17 @@ export class RemoveCollections1680986182074 implements MigrationInterface {
         await queryRunner.query(
             'ALTER TABLE "flow" ADD CONSTRAINT "fk_flow_collection_id" FOREIGN KEY ("collectionId") REFERENCES "collection"("id") ON DELETE CASCADE ON UPDATE NO ACTION',
         )
-        // Data queries
+        // Reverse the mapping only when the project identifies one collection.
         await queryRunner.query(`
-        UPDATE "store-entry"
-        SET "collectionId" = "collection"."id"
-        FROM "collection"
-        WHERE "store-entry"."collectionId" = "collection"."projectId";`)
+            UPDATE "store-entry" AS entry
+            SET "collectionId" = mapping."id"
+            FROM (
+                SELECT "projectId", MIN("id") AS "id"
+                FROM "collection"
+                GROUP BY "projectId"
+                HAVING COUNT(*) = 1
+            ) AS mapping
+            WHERE entry."collectionId" = mapping."projectId"
+        `)
     }
 }
