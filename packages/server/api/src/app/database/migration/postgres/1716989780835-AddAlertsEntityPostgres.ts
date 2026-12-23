@@ -43,7 +43,7 @@ export class AddAlertsEntityPostgres1716989780835 implements MigrationInterface 
 
     public async down(queryRunner: QueryRunner): Promise<void> {
         await queryRunner.query(`
-            ALTER TABLE "platform" DROP COLUMN "flowIssuesEnabled"
+            ALTER TABLE "platform" DROP COLUMN "alertsEnabled"
         `)
         await queryRunner.query(`
             DROP TABLE "alert"
