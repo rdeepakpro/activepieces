@@ -59,7 +59,7 @@ export class CreateTableWebhooks1741669458075 implements MigrationInterface {
             DROP TABLE "table_webhook"
         `)
         await queryRunner.query(`
-            CREATE INDEX "idx_table_project_id_name" ON "table" ("name", "projectId")
+            CREATE INDEX "idx_table_project_id_name" ON "table" ("projectId", "name")
         `)
     }
 
