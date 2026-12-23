@@ -87,8 +87,25 @@ export class MakeChatConversationPlatformWide1787000000000 implements Migration 
         `)
 
         await queryRunner.query(`
-            DELETE FROM "chat_conversation"
-            WHERE "projectId" IS NULL
+            UPDATE "chat_conversation" cc
+            SET "projectId" = p."id"
+            FROM "project" p
+            WHERE cc."projectId" IS NULL
+              AND cc."platformId" = p."platformId"
+              AND NOT EXISTS (
+                  SELECT 1 FROM "project" other
+                  WHERE other."platformId" = p."platformId"
+                    AND other."id" <> p."id"
+              )
+        `)
+
+        await queryRunner.query(`
+            DO $$
+            BEGIN
+                IF EXISTS (SELECT 1 FROM "chat_conversation" WHERE "projectId" IS NULL) THEN
+                    RAISE EXCEPTION 'Cannot roll back: restore missing conversation project IDs from authoritative records first';
+                END IF;
+            END $$
         `)
 
         await queryRunner.query(`
@@ -105,7 +122,7 @@ export class MakeChatConversationPlatformWide1787000000000 implements Migration 
 
         await queryRunner.query(`
             CREATE INDEX "idx_chat_conversation_project_user_created_id"
-            ON "chat_conversation" ("projectId", "userId", "created", "id")
+            ON "chat_conversation" ("projectId", "userId", "created" DESC, "id" DESC)
         `)
 
         await queryRunner.query(`
