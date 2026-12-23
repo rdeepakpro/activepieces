@@ -20,7 +20,7 @@ implements MigrationInterface {
 
     public async down(queryRunner: QueryRunner): Promise<void> {
         await queryRunner.query(`
-            DROP INDEX "user_partial_unique_email_platform_id_is_null"
+            DROP INDEX "idx_user_partial_unique_email_platform_id_is_null"
         `)
 
         log.info(
